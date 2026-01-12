@@ -1,21 +1,31 @@
+FROM node:22-alpine AS builder
+
+RUN npm install -g pnpm
+
+WORKDIR /app
+
+COPY package.json pnpm-lock.yaml ./
+
+RUN pnpm install
+
+COPY . .
+
+RUN npx tsc && mkdir -p dist/services/monitoring/ && cp src/services/monitoring/*.md dist/services/monitoring/ || true
+
+
+
 FROM node:22-alpine
 
 WORKDIR /app
 
-# Copy package files
-COPY package.json pnpm-lock.yaml ./
+COPY --from=builder /app/dist ./dist
 
-# Install pnpm
-RUN npm install -g pnpm
+COPY --from=builder /app/node_modules ./node_modules
 
-# Install dependencies
-RUN pnpm install
+COPY --from=builder /app/package.json ./package.json
 
-# Copy application code
-COPY . .
+ENV PORT=8080
 
-# Build the application
-RUN pnpm build
+EXPOSE 8080
 
-# Command will be provided by smithery.yaml
 CMD ["node", "dist/index.js"]
